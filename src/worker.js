@@ -30,7 +30,7 @@ import interExt400 from './fontes/inter-ext-400.ttf';
 import interExt600 from './fontes/inter-ext-600.ttf';
 import interExt800 from './fontes/inter-ext-800.ttf';
 
-const VERSAO = '1.2.0';
+const VERSAO = '1.3.0';
 const PREFIXO = 'mvest:';
 
 const CORS = {
