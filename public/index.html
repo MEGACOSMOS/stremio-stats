@@ -17,19 +17,22 @@
     <div class="marca"><img src="/logo.png" alt="" width="32" height="32"><span data-t="titulo">Stremio Stats</span></div>
     <select id="lingua" class="lingua" data-t-aria="lingua_rotulo" aria-label="Língua"></select>
     <button class="botao" id="instalar" hidden data-t="instalar">Instalar no Stremio</button>
+    <button class="botao fantasma" id="trocar-perfil" hidden data-t="trocar_perfil">Trocar de perfil</button>
     <button class="botao fantasma" id="sair" hidden data-t="sair">Sair</button>
   </header>
 
   <main>
     <!-- Entrar -->
     <section class="entrada" id="vista-entrada" hidden>
-      <h1 data-t="entrada_titulo">Tudo o que já viste no Stremio, em números.</h1>
+      <h1 data-t="entrada_titulo">Tudo o que já viste no Stremio ou no Nuvio, em números.</h1>
       <p data-t="entrada_texto">Quantos filmes, quantas horas, os teus géneros, realizadores e atores preferidos, os dias e as horas
         em que mais vês — e uma extensão que põe tudo isto dentro do próprio Stremio.</p>
 
+      <!-- data-app="nuvio": o mesmo texto do Stremio, com o nome do Nuvio (painel.js). -->
       <div class="caixa" id="caixa-entrar">
         <div class="acoes">
-          <button class="botao grande" id="entrar-link" data-t="entrar_link">Entrar com a minha conta do Stremio</button>
+          <button class="botao grande" id="entrar-link" data-t="entrar_link" data-app="stremio">Entrar com a minha conta do Stremio</button>
+          <button class="botao grande" id="entrar-nuvio" data-t="entrar_link" data-app="nuvio">Entrar com a minha conta do Nuvio</button>
           <button class="botao fantasma grande" id="ver-exemplo" data-t="ver_exemplo">Ver um exemplo</button>
         </div>
         <p class="erro" id="erro-entrada" hidden></p>
@@ -37,7 +40,11 @@
         <details class="alternativa" id="alternativa">
           <summary data-t="alternativa">Prefiro escrever o email e a palavra-passe</summary>
           <form class="login" id="form-login">
-            <label class="campo"><span data-t="campo_email">Email da conta do Stremio</span>
+            <div class="segmentos servico" role="group" data-t-aria="conta_rotulo" aria-label="Conta">
+              <button type="button" data-servico="stremio" aria-pressed="true">Stremio</button>
+              <button type="button" data-servico="nuvio" aria-pressed="false">Nuvio</button>
+            </div>
+            <label class="campo"><span id="rotulo-email" data-t="campo_email" data-app="stremio">Email da conta do Stremio</span>
               <input type="email" name="email" autocomplete="username" required>
             </label>
             <label class="campo"><span data-t="campo_senha">Palavra-passe</span>
@@ -50,7 +57,7 @@
 
       <div class="caixa" id="caixa-codigo" hidden>
         <ol class="passos">
-          <li data-t="passo1">Abre a página de confirmação do Stremio (entra na tua conta se ele pedir).</li>
+          <li id="passo1" data-t="passo1" data-app="stremio">Abre a página de confirmação do Stremio (entra na tua conta se ele pedir).</li>
           <li data-t="passo2">Confirma que o código é este:</li>
         </ol>
         <div class="codigo" id="codigo">····</div>
@@ -61,8 +68,25 @@
         <div class="espera"><span class="roda" aria-hidden="true"></span><span data-t="a_espera">À espera da confirmação… esta página continua sozinha.</span></div>
       </div>
 
-      <p class="privacidade" data-t="privacidade">A palavra-passe nunca passa por aqui: vai diretamente para o Stremio. Esta página só guarda,
-        neste navegador, a chave que o Stremio lhe dá para ler a tua biblioteca. Para a apagar, carrega em “Sair”.</p>
+      <!-- Nuvio: cada perfil tem o seu histórico -->
+      <div class="caixa" id="caixa-perfil" hidden>
+        <h2 data-t="perfil_titulo">Escolhe o perfil</h2>
+        <p class="mudo" data-t="perfil_texto">A tua conta do Nuvio tem vários perfis, cada um com o seu histórico.</p>
+        <div class="perfis" id="perfis"></div>
+        <form class="login" id="form-pin" hidden>
+          <label class="campo"><span id="rotulo-pin" data-t="campo_pin">PIN do perfil</span>
+            <input type="password" name="pin" inputmode="numeric" autocomplete="off" maxlength="12" required>
+          </label>
+          <button class="botao" type="submit" data-t="entrar">Entrar</button>
+        </form>
+        <p class="erro" id="erro-perfil" hidden></p>
+        <div class="acoes" style="margin-top:16px">
+          <button class="botao fantasma" id="cancelar-perfil" data-t="cancelar">Cancelar</button>
+        </div>
+      </div>
+
+      <p class="privacidade" data-t="privacidade">A palavra-passe nunca passa por aqui: vai diretamente para o Stremio ou para o Nuvio. Esta página
+        só guarda, neste navegador, a chave que eles lhe dão para ler o teu histórico. Para a apagar, carrega em “Sair”.</p>
     </section>
 
     <!-- A carregar -->
