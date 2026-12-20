@@ -33,7 +33,7 @@ export const MAIS = {
     },
     antigos: { 'Soviet Union': 'Sowjetunion', 'West Germany': 'Westdeutschland', Yugoslavia: 'Jugoslawien' },
     textos: {
-      titulo: 'Stremio Stats',
+      titulo: 'Pirate Stats',
       descricao_pagina: 'Statistiken zu allen Filmen, die du auf Stremio gesehen hast.',
       lingua_rotulo: 'Sprache',
       instalar: 'In Stremio installieren',
@@ -181,7 +181,7 @@ export const MAIS = {
       vezes: (n) => (n === 1 ? 'einmal' : `${n}-mal`),
       decada: (d) => `${d}er`,
 
-      ext_nome: 'Stremio Stats',
+      ext_nome: 'Pirate Stats',
       ext_exemplo: ' (Beispiel)',
       ext_descricao: 'Wie viele Filme du auf Stremio gesehen hast, wie viele Stunden, deine liebsten Genres, Regisseure, Tage und Uhrzeiten, und die Liste aller Filme. Öffne „Konfigurieren“ für die vollständige Übersicht.',
       cat_estatisticas: 'Meine Statistiken',
@@ -255,7 +255,7 @@ export const MAIS = {
     },
     antigos: { 'Soviet Union': 'Sovjet-Unie', 'West Germany': 'West-Duitsland', Yugoslavia: 'Joegoslavië' },
     textos: {
-      titulo: 'Stremio Stats',
+      titulo: 'Pirate Stats',
       descricao_pagina: 'Statistieken van alle films die je op Stremio hebt gezien.',
       lingua_rotulo: 'Taal',
       instalar: 'Installeren in Stremio',
@@ -403,7 +403,7 @@ export const MAIS = {
       vezes: (n) => `${n} keer`,
       decada: (d) => (d >= 1920 && d < 2000 ? `jaren ${d % 100}` : `jaren ${d}`),
 
-      ext_nome: 'Stremio Stats',
+      ext_nome: 'Pirate Stats',
       ext_exemplo: ' (voorbeeld)',
       ext_descricao: 'Hoeveel films je op Stremio hebt gezien, hoeveel uur, je favoriete genres, regisseurs, dagen en tijden, en de lijst van allemaal. Open ‘Configureren’ voor het volledige overzicht.',
       cat_estatisticas: 'Mijn statistieken',
@@ -482,7 +482,7 @@ export const MAIS = {
       const GEN = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
       const godzin = (n) => plPl(numero(n), 'godzina', 'godziny', 'godzin');
       return {
-        titulo: 'Stremio Stats',
+        titulo: 'Pirate Stats',
         descricao_pagina: 'Statystyki wszystkich filmów, które obejrzałeś w Stremio.',
         lingua_rotulo: 'Język',
         instalar: 'Zainstaluj w Stremio',
@@ -630,7 +630,7 @@ export const MAIS = {
         vezes: (n) => (n === 1 ? '1 raz' : `${n} razy`),
         decada: (d) => (d >= 1920 && d < 2000 ? `lata ${d % 100}.` : `lata ${d}`),
 
-        ext_nome: 'Stremio Stats',
+        ext_nome: 'Pirate Stats',
         ext_exemplo: ' (przykład)',
         ext_descricao: 'Ile filmów obejrzałeś w Stremio, ile godzin, twoje ulubione gatunki, reżyserzy, dni i godziny, oraz lista wszystkich filmów. Otwórz „Konfiguruj”, aby zobaczyć pełny panel.',
         cat_estatisticas: 'Moje statystyki',
@@ -708,7 +708,7 @@ export const MAIS = {
       // 1990'lar, 2000'ler…: o sufixo segue a última palavra lida (doksan → lar, bin → ler).
       const SUFIXO = { 0: 'ler', 10: 'lar', 20: 'ler', 30: 'lar', 40: 'lar', 50: 'ler', 60: 'lar', 70: 'ler', 80: 'ler', 90: 'lar' };
       return {
-        titulo: 'Stremio Stats',
+        titulo: 'Pirate Stats',
         descricao_pagina: "Stremio'da izlediğin tüm filmlerin istatistikleri.",
         lingua_rotulo: 'Dil',
         instalar: "Stremio'ya yükle",
@@ -856,7 +856,7 @@ export const MAIS = {
         vezes: (n) => `${n} kez`,
         decada: (d) => `${d}'${SUFIXO[d % 100] || 'ler'}`,
 
-        ext_nome: 'Stremio Stats',
+        ext_nome: 'Pirate Stats',
         ext_exemplo: ' (örnek)',
         ext_descricao: 'Stremio’da kaç film izlediğin, kaç saat, en sevdiğin türler, yönetmenler, günler ve saatler ve hepsinin listesi. Tam panel için “Yapılandır”ı aç.',
         cat_estatisticas: 'İstatistiklerim',
@@ -931,7 +931,7 @@ export const MAIS = {
     },
     antigos: { 'Soviet Union': 'União Soviética', 'West Germany': 'Alemanha Ocidental', Yugoslavia: 'Iugoslávia' },
     textos: {
-      titulo: 'Stremio Stats',
+      titulo: 'Pirate Stats',
       descricao_pagina: 'Estatísticas de todos os filmes que você já viu no Stremio.',
       lingua_rotulo: 'Idioma',
       instalar: 'Instalar no Stremio',
@@ -1079,7 +1079,7 @@ export const MAIS = {
       vezes: (n) => (n === 1 ? '1 vez' : `${n} vezes`),
       decada: (d) => (d >= 1920 && d < 2000 ? `anos ${d % 100}` : `anos ${d}`),
 
-      ext_nome: 'Stremio Stats',
+      ext_nome: 'Pirate Stats',
       ext_exemplo: ' (exemplo)',
       ext_descricao: 'Quantos filmes você já viu no Stremio, quantas horas, seus gêneros, diretores, dias e horários favoritos, e a lista de todos eles. Abra "Configurar" para ver o painel completo.',
       cat_estatisticas: 'Minhas estatísticas',

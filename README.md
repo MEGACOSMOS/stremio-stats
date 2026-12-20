@@ -1,12 +1,12 @@
-# Stremio Stats
+# Pirate Stats
 
 **Statistics for every movie you've watched on Stremio or Nuvio — in a web dashboard and right inside Stremio.**
 
 👉 **[stremiostats.stream](https://stremiostats.stream)** · [see the example](https://stremiostats.stream/?exemplo&lang=en)
 
-![The Stremio Stats dashboard](docs/dashboard.jpg)
+![The Pirate Stats dashboard](docs/dashboard.jpg)
 
-Stremio keeps a history of everything you watch, but never shows you anything about it. Stremio Stats reads that
+Stremio keeps a history of everything you watch, but never shows you anything about it. Pirate Stats reads that
 history (with your permission), adds the details of each movie, and shows you how many movies you've watched,
 how many hours you've spent on them, which genres, decades, directors and actors you like most, and on which days
 and at what times you watch. It works with a [Nuvio](https://nuvio.tv) account too.
@@ -59,7 +59,7 @@ Want to see what it looks like first? There's an **[example with a made-up histo
 
 ## Privacy
 
-- **Your password never goes through Stremio Stats.** With the code you don't even type it; with email
+- **Your password never goes through Pirate Stats.** With the code you don't even type it; with email
   and password it goes straight from your browser to Stremio or Nuvio.
 - The dashboard keeps, only in your browser, the session key Stremio or Nuvio gives it to read your history.
   **Sign out** deletes it (and, on Nuvio, ends that session on Nuvio's side too).
@@ -71,11 +71,11 @@ Want to see what it looks like first? There's an **[example with a made-up histo
 
 - **Stremio only keeps the last time you watched each movie.** The month, day and time charts use that date: a
   movie watched in 2021 and reopened in 2023 counts in 2023.
-- **Movies marked as watched all at once** (or imported) get the date of that moment. Stremio Stats recognises them (3 or more movies less than 10 minutes apart, or 2 less than a minute apart — nobody finishes movies that fast), leaves them out of the date-based charts and
+- **Movies marked as watched all at once** (or imported) get the date of that moment. Pirate Stats recognises them (3 or more movies less than 10 minutes apart, or 2 less than a minute apart — nobody finishes movies that fast), leaves them out of the date-based charts and
   lists them as "no reliable date".
 - Genres, directors, actors, countries, ratings and runtimes come from **Cinemeta**, Stremio's official catalogue,
   which sometimes has mistakes (release years, for example).
-- **Rewatches are estimated.** Stremio only counts a movie as watched once — rewatching it never raises its counter — so Stremio Stats works out how many times you watched each movie from its total playback time divided by its length.
+- **Rewatches are estimated.** Stremio only counts a movie as watched once — rewatching it never raises its counter — so Pirate Stats works out how many times you watched each movie from its total playback time divided by its length.
 - A movie counts as watched exactly when Stremio says so: once 70 % of it has played, or when you mark it as watched. Unmarking it removes it.
 - Only movies are counted; series are left out.
 - **With Nuvio**, a movie counts as watched when Nuvio says so (once 90 % of it has played, or when you mark it).
