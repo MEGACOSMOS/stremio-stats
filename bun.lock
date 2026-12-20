@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "stremio-estatisticas",
+      "name": "pirate-stats",
       "dependencies": {
         "@resvg/resvg-wasm": "^2.6.2",
       },

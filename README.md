@@ -100,6 +100,7 @@ JavaScript. (The code and its comments are in Portuguese.)
 | `public/nuvio.js` | Nuvio sign-in (code, email and password, profiles) and reading its history, turned into the same shape as Stremio's library |
 | `public/textos.js`, `textos-mais.js` | Every piece of text in the ten languages — shared by the dashboard and the Worker |
 | `src/demo.json` | Example library (real movies, made-up dates); regenerate it with `bun run demo` |
+| `ponte/` | A tiny Worker under the old name (`stremio-estatisticas`) that passes every request to the main one, so install links made before the custom domain (on `stremio-estatisticas.malhaviva.workers.dev`) keep working; publish it with `bun run deploy:ponte` |
 
 **Running your own copy** (needs [Bun](https://bun.sh) and a Cloudflare account):
 
