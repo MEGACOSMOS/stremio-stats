@@ -1,7 +1,7 @@
 // O painel: entrar na conta do Stremio ou do Nuvio, ler a biblioteca, ir
 // buscar os detalhes de cada filme ao Cinemeta e desenhar as estatísticas.
 
-import { lerBiblioteca, resumoCompleto, maisRecente, maisAntigo, resumirMeta, partes, horasDe } from '/estatisticas.js';
+import { lerBiblioteca, juntarContas, acertarVezes, resumoCompleto, maisRecente, maisAntigo, resumirMeta, partes, horasDe } from '/estatisticas.js';
 import { textos, linguaDe, LINGUAS } from '/textos.js';
 import * as nuvio from '/nuvio.js';
 
@@ -10,7 +10,10 @@ const FUSO = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Lisbon'
 const API = 'https://api.strem.io/api/';
 const LINK = 'https://link.stremio.com/api/v2/';
 const CINEMETA = 'https://v3-cinemeta.strem.io/meta/movie/';
-const CHAVE_SESSAO = 'mv-sessao';
+const CHAVE_SESSAO = 'mv-sessao'; // a do Stremio
+const CHAVE_NUVIO = 'mv-sessao-nuvio';
+const CHAVE_VISTA = 'mv-vista'; // com as duas contas: 'juntos', 'stremio' ou 'nuvio'
+const CHAVE_REVISOES = 'mv-revisoes'; // false: não contar revistos (pelo tempo a dar)
 const CHAVE_METAS = 'mv-metas-v1';
 const CHAVE_LINGUA = 'mv-lingua';
 
@@ -19,6 +22,10 @@ const guardado = {
   escrever(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem espaço ou bloqueado */ } },
   apagar(k) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
+
+// Contar os filmes revistos pelo tempo a dar (o Stremio só regista cada filme
+// uma vez, por isso é uma estimativa). Vai também no link da extensão.
+let contarRevisoes = guardado.ler(CHAVE_REVISOES) !== false;
 
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -44,7 +51,8 @@ let t = base;
 // por isso estas frases servem para o Nuvio trocando só o nome. A exceção é o
 // polaco "ze Stremio", que com o Nuvio é "z Nuvio".
 const COM_O_NOME = ['entrar_link', 'campo_email', 'passo1', 'a_ler', 'sem_filmes', 'sub_tempo', 'sem_data_aviso',
-  'abrir_stremio', 'continuar_stremio', 'rodape', 'erro_ligacao', 'erro_recarregar', 'erro_sessao', 'csv_ficheiro'];
+  'abrir_stremio', 'continuar_stremio', 'rodape', 'erro_ligacao', 'erro_recarregar', 'erro_sessao', 'csv_ficheiro',
+  'juntar_conta'];
 const comNomeNuvio = (x) => (typeof x === 'function'
   ? (...a) => comNomeNuvio(x(...a))
   : String(x).replace(/\bze Stremio/g, 'z Nuvio').replace(/Stremio/g, 'Nuvio').replace(/stremio/g, 'nuvio'));
@@ -96,21 +104,62 @@ seletor.addEventListener('change', () => {
 
 // ——— Vistas ———
 
-// modo: null (por entrar), 'conta' (Stremio), 'nuvio', 'stremio' (aberto a
-// partir da extensão) ou 'demo'.
-let estado = { modo: null, sessao: null, cfg: null };
+// As contas deste navegador: a do Stremio ({ authKey, nome }) e a do Nuvio
+// ({ conta: 'nuvio', acesso, renovar, expira, perfil, nome, perfis }). Pode
+// haver as duas, e então o painel junta-as (ou mostra só uma, à escolha).
+const contas = { stremio: null, nuvio: null };
+function guardarContas() {
+  if (contas.stremio) guardado.escrever(CHAVE_SESSAO, contas.stremio);
+  else guardado.apagar(CHAVE_SESSAO);
+  if (contas.nuvio) guardado.escrever(CHAVE_NUVIO, contas.nuvio);
+  else guardado.apagar(CHAVE_NUVIO);
+}
+
+// modo: null (por entrar), 'conta' (Stremio), 'nuvio', 'juntos' (Stremio e
+// Nuvio), 'stremio' (aberto a partir da extensão) ou 'demo'.
+let estado = { modo: null, cfg: null };
 const contaAberta = () => (estado.modo === 'nuvio' ? 'nuvio' : 'stremio');
+const leStremio = () => estado.modo === 'conta' || estado.modo === 'juntos';
+const leNuvio = () => estado.modo === 'nuvio' || estado.modo === 'juntos';
+const temConta = () => !!(contas.stremio || contas.nuvio);
+const VISTA_DO_MODO = { conta: 'stremio', nuvio: 'nuvio', juntos: 'juntos' };
+
+// O modo das contas guardadas: com as duas, a vista escolhida da última vez.
+function modoDasContas() {
+  if (contas.stremio && contas.nuvio) {
+    const v = guardado.ler(CHAVE_VISTA);
+    return v === 'stremio' ? 'conta' : v === 'nuvio' ? 'nuvio' : 'juntos';
+  }
+  return contas.nuvio ? 'nuvio' : contas.stremio ? 'conta' : null;
+}
 
 function mostrar(vista) {
   for (const v of ['entrada', 'carregar', 'painel']) $(`#vista-${v}`).hidden = v !== vista;
-  // A extensão lê a biblioteca do Stremio; com o Nuvio fica só o painel.
-  $('#instalar').hidden = vista !== 'painel' || estado.modo === 'nuvio';
-  $('#trocar-perfil').hidden = vista !== 'painel' || estado.modo !== 'nuvio' || !(estado.sessao?.perfis > 1);
-  $('#sair').hidden = vista !== 'painel' || estado.modo === 'demo';
+  const noPainel = vista === 'painel';
+  // A extensão lê a biblioteca do Stremio; só com o Nuvio fica só o painel.
+  $('#instalar').hidden = !noPainel || estado.modo === 'nuvio';
+  $('#trocar-perfil').hidden = !noPainel || !leNuvio() || !(contas.nuvio?.perfis > 1);
+  $('#sair').hidden = !noPainel || estado.modo === 'demo';
+  // Com as duas contas, escolher o que ver; com uma, juntar a outra.
+  const duas = !!(contas.stremio && contas.nuvio);
+  $('#contas').hidden = !noPainel || !VISTA_DO_MODO[estado.modo];
+  $('#vista-contas').hidden = !duas;
+  $('#juntar').hidden = duas;
+  $('#juntar').dataset.app = contas.stremio ? 'nuvio' : 'stremio';
+  for (const b of document.querySelectorAll('[data-vista]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.vista === VISTA_DO_MODO[estado.modo]));
+  }
   if (vista === 'entrada') {
     $('#caixa-entrar').hidden = false;
     $('#caixa-codigo').hidden = true;
     $('#caixa-perfil').hidden = true;
+    // Já com uma conta: entrar na outra (para as juntar), ou voltar ao painel.
+    $('#entrar-link').hidden = !!contas.stremio;
+    $('#entrar-nuvio').hidden = !!contas.nuvio;
+    $('#ver-exemplo').hidden = temConta();
+    $('#voltar-painel').hidden = !temConta();
+    $('#form-login .servico').hidden = temConta();
+    if (temConta()) escolherServico(contas.stremio ? 'nuvio' : 'stremio');
     ultimoDesenho = null;
   }
   aplicarTextos();
@@ -199,12 +248,15 @@ async function entrarComLink() {
 
 // Para onde vão o email e a palavra-passe: o Stremio ou o Nuvio.
 let servicoDaSenha = 'stremio';
+function escolherServico(servico) {
+  servicoDaSenha = servico;
+  for (const o of document.querySelectorAll('[data-servico]')) o.setAttribute('aria-pressed', String(o.dataset.servico === servico));
+  $('#rotulo-email').dataset.app = servico;
+  $('#rotulo-email').textContent = textosDe(servico).campo_email;
+}
 for (const b of document.querySelectorAll('[data-servico]')) {
   b.addEventListener('click', () => {
-    servicoDaSenha = b.dataset.servico;
-    for (const o of document.querySelectorAll('[data-servico]')) o.setAttribute('aria-pressed', String(o === b));
-    $('#rotulo-email').dataset.app = servicoDaSenha;
-    $('#rotulo-email').textContent = textosDe(servicoDaSenha).campo_email;
+    escolherServico(b.dataset.servico);
     erroEntrada(null);
   });
 }
@@ -234,31 +286,61 @@ async function entrou(authKey, utilizador) {
     try { utilizador = await stremio('getUser', { type: 'GetUser', authKey }); } catch { /* o nome é só simpatia */ }
   }
   const nome = (utilizador?.fullname || '').trim().split(/\s+/)[0] || '';
-  estado = { modo: 'conta', sessao: { authKey, nome }, cfg: null };
-  guardado.escrever(CHAVE_SESSAO, estado.sessao);
+  contas.stremio = { authKey, nome };
+  guardado.apagar(CHAVE_VISTA); // com uma conta acabada de juntar, mostra as duas
+  guardarContas();
   if (location.pathname !== '/' || location.search) history.replaceState(null, '', '/');
-  await carregarConta();
+  await carregarContas();
 }
 
-async function carregarConta() {
-  mostrar('carregar');
-  progresso(0.02, t.a_ler);
-  let itens;
-  try {
-    itens = await stremio('datastoreGet', { authKey: estado.sessao.authKey, collection: 'libraryItem', ids: [], all: true });
-  } catch (e) {
-    if (e.doStremio) {
-      guardado.apagar(CHAVE_SESSAO);
-      estado = { modo: null, sessao: null, cfg: null };
-      mostrar('entrada');
-      erroEntrada('erro_sessao');
-    } else {
-      mostrar('entrada');
-      erroEntrada('erro_recarregar');
-    }
+// O último histórico lido de cada conta, para trocar de vista sem o ler outra vez.
+let leituras = {};
+
+// Lê o histórico das contas deste navegador (as que a vista mostra) e desenha.
+// daMemoria: usa o que já foi lido (ao trocar de vista).
+async function carregarContas(daMemoria = false) {
+  estado = { modo: modoDasContas(), cfg: null };
+  if (!daMemoria) leituras = {};
+  if (!estado.modo) {
+    mostrar('entrada');
     return;
   }
-  await construir(itens);
+  if (leNuvio() && contas.nuvio.perfil == null) {
+    await escolherPerfil();
+    return;
+  }
+  mostrar('carregar');
+  progresso(0.02, t.a_ler);
+  if (leStremio() && !leituras.stremio) {
+    progresso(0.02, textosDe('stremio').a_ler);
+    try {
+      leituras.stremio = lerBiblioteca(await stremio('datastoreGet', { authKey: contas.stremio.authKey, collection: 'libraryItem', ids: [], all: true }));
+    } catch (e) {
+      falhaStremio(e);
+      return;
+    }
+  }
+  if (leNuvio() && !leituras.nuvio) {
+    progresso(0.02, textosDe('nuvio').a_ler);
+    try {
+      leituras.nuvio = lerBiblioteca(nuvio.bibliotecaDoNuvio(await comNuvio((acesso) => nuvio.historico(acesso, contas.nuvio.perfil))));
+    } catch (e) {
+      falhaNuvio(e);
+      return;
+    }
+  }
+  await construir(estado.modo === 'juntos' ? juntarContas(leituras) : leituras[contaAberta()]);
+}
+
+// Sessão do Stremio recusada: sai dela (a do Nuvio, se houver, fica). Outros erros: pede para recarregar.
+function falhaStremio(e) {
+  if (e.doStremio) {
+    contas.stremio = null;
+    guardarContas();
+  }
+  estado = { modo: null, cfg: null };
+  mostrar('entrada');
+  erroEntrada(e.doStremio ? 'erro_sessao' : 'erro_recarregar', 'stremio');
 }
 
 // A biblioteca vem do servidor da extensão (exemplo, ou aberto a partir do Stremio).
@@ -268,15 +350,17 @@ async function carregarDoServidor(cfg) {
   try {
     const r = await fetch(`/${encodeURIComponent(cfg)}/biblioteca.json`);
     if (!r.ok) throw Object.assign(new Error(String(r.status)), { estado: r.status });
-    const { itens, lingua } = await r.json();
+    const { itens, lingua, revisoes } = await r.json();
+    // Aberto a partir do Stremio sem escolha neste navegador: a opção da extensão.
+    if (revisoes === false && guardado.ler(CHAVE_REVISOES) == null) contarRevisoes = false;
     // Aberto a partir do Stremio sem língua escolhida neste navegador: a da extensão.
     if (lingua && !linguaEscolhida && !eDemo(cfg) && lingua !== t.lingua) {
       base = textos(lingua);
       aplicarTextos();
     }
-    await construir(itens);
+    await construir(lerBiblioteca(itens));
   } catch (e) {
-    estado = { modo: null, sessao: null, cfg: null };
+    estado = { modo: null, cfg: null };
     history.replaceState(null, '', '/');
     mostrar('entrada');
     erroEntrada(e.estado === 401 || e.estado === 404 ? 'erro_link' : 'erro_historico');
@@ -285,18 +369,17 @@ async function carregarDoServidor(cfg) {
 
 // ——— Nuvio ———
 //
-// A sessão fica neste navegador: { conta: 'nuvio', acesso, renovar, expira,
-// perfil, nome, perfis }. A chave de acesso dura pouco; quando acaba, troca-se
-// a de renovar por um par novo.
+// A sessão fica neste navegador (contas.nuvio). A chave de acesso dura pouco;
+// quando acaba, troca-se a de renovar por um par novo.
 
 let renovacao = null;
 async function acessoNuvio(forcar = false) {
-  const s = estado.sessao;
+  const s = contas.nuvio;
   if (forcar || Date.now() > s.expira - 60 * 1000) {
     renovacao ??= nuvio.renovarSessao(s.renovar)
       .then((nova) => {
         Object.assign(s, nova);
-        if (estado.sessao === s) guardado.escrever(CHAVE_SESSAO, s);
+        if (contas.nuvio === s) guardarContas();
       })
       .catch((e) => { throw Object.assign(e, { sessaoAcabou: !!e.doNuvio }); })
       .finally(() => { renovacao = null; });
@@ -315,13 +398,15 @@ async function comNuvio(fazer) {
   }
 }
 
-// Sessão terminada (ou recusada): volta à entrada. Outros erros: pede para recarregar.
+// Sessão terminada (ou recusada): sai dela (a do Stremio, se houver, fica) e
+// volta à entrada. Outros erros: pede para recarregar.
 function falhaNuvio(e) {
   const acabou = e?.sessaoAcabou || e?.estado === 401 || e?.estado === 403;
   if (acabou) {
-    guardado.apagar(CHAVE_SESSAO);
-    estado = { modo: null, sessao: null, cfg: null };
+    contas.nuvio = null;
+    guardarContas();
   }
+  estado = { modo: null, cfg: null };
   mostrar('entrada');
   erroEntrada(acabou ? 'erro_sessao' : 'erro_recarregar', 'nuvio');
 }
@@ -388,8 +473,9 @@ async function entrarNoNuvioComSenha(form) {
 }
 
 async function entrouNoNuvio(sessao) {
-  estado = { modo: 'nuvio', sessao: { conta: 'nuvio', ...sessao, perfil: null, nome: '', perfis: 0 }, cfg: null };
-  guardado.escrever(CHAVE_SESSAO, estado.sessao);
+  contas.nuvio = { conta: 'nuvio', ...sessao, perfil: null, nome: '', perfis: 0 };
+  guardado.apagar(CHAVE_VISTA); // com uma conta acabada de juntar, mostra as duas
+  guardarContas();
   if (location.pathname !== '/' || location.search) history.replaceState(null, '', '/');
   await escolherPerfil();
 }
@@ -401,7 +487,7 @@ let ultimoErroPerfil = null;
 
 async function escolherPerfil(entrarSeSoUm = true) {
   mostrar('carregar');
-  progresso(0.02, t.a_ler);
+  progresso(0.02, textosDe('nuvio').a_ler);
   let lista;
   try {
     lista = await comNuvio((acesso) => nuvio.perfis(acesso));
@@ -411,8 +497,8 @@ async function escolherPerfil(entrarSeSoUm = true) {
   }
   // Uma conta acabada de criar ainda não tem perfis guardados: usa o primeiro.
   perfisDaConta = lista.length ? lista : [{ id: 1, nome: '', cor: null, pin: false }];
-  estado.sessao.perfis = perfisDaConta.length;
-  guardado.escrever(CHAVE_SESSAO, estado.sessao);
+  contas.nuvio.perfis = perfisDaConta.length;
+  guardarContas();
   if (entrarSeSoUm && perfisDaConta.length === 1 && !perfisDaConta[0].pin) {
     await abrirPerfil(perfisDaConta[0]);
     return;
@@ -477,23 +563,10 @@ $('#form-pin').addEventListener('submit', async (evento) => {
 });
 
 async function abrirPerfil(p) {
-  estado.sessao.perfil = p.id;
-  estado.sessao.nome = (p.nome || '').split(/\s+/)[0] || '';
-  guardado.escrever(CHAVE_SESSAO, estado.sessao);
-  await carregarNuvio();
-}
-
-async function carregarNuvio() {
-  mostrar('carregar');
-  progresso(0.02, t.a_ler);
-  let dados;
-  try {
-    dados = await comNuvio((acesso) => nuvio.historico(acesso, estado.sessao.perfil));
-  } catch (e) {
-    falhaNuvio(e);
-    return;
-  }
-  await construir(nuvio.bibliotecaDoNuvio(dados));
+  contas.nuvio.perfil = p.id;
+  contas.nuvio.nome = (p.nome || '').split(/\s+/)[0] || '';
+  guardarContas();
+  await carregarContas();
 }
 
 // Ao sair, a sessão termina também no Nuvio (sem esperar pela resposta).
@@ -530,20 +603,39 @@ async function detalhes(ids) {
   return cache;
 }
 
-async function construir(itens) {
-  const { vistos, porAcabar } = lerBiblioteca(itens);
+// lido: { vistos, porAcabar }, de lerBiblioteca ou de juntarContas.
+let ultimoLido = null;
+let ultimasMetas = {};
+async function construir(lido) {
+  const { vistos, porAcabar } = lido;
   const metas = await detalhes([...vistos, ...porAcabar].map((f) => f.id).filter((id) => /^tt\d+$/.test(id)));
-  const r = resumoCompleto(vistos, metas, { fuso: FUSO });
   for (const f of porAcabar) {
     f.ano = metas[f.id]?.a;
     // O progresso do Nuvio não traz o nome do filme: vem do Cinemeta.
     if (metas[f.id]?.n && /^tt\d+$/.test(f.nome)) f.nome = metas[f.id].n;
   }
+  ultimoLido = lido;
+  ultimasMetas = metas;
   progresso(1);
-  desenhar(r, vistos, porAcabar);
+  contar();
   mostrar('painel');
+}
+
+// As vezes de cada filme (com a duração do Cinemeta e a opção dos revistos), o
+// resumo e o desenho. Corre outra vez quando a opção muda.
+function contar() {
+  const { vistos, porAcabar } = ultimoLido;
+  acertarVezes(vistos, ultimasMetas, { revisoes: contarRevisoes });
+  const r = resumoCompleto(vistos, ultimasMetas, { fuso: FUSO });
+  desenhar(r, vistos, porAcabar);
   ultimoDesenho = [r, vistos, porAcabar];
 }
+
+$('#contar-revisoes').addEventListener('change', (evento) => {
+  contarRevisoes = evento.target.checked;
+  guardado.escrever(CHAVE_REVISOES, contarRevisoes);
+  if (ultimoLido) contar();
+});
 
 // ——— Gráficos ———
 
@@ -697,9 +789,13 @@ let lista = { vistos: [], mostrados: 60 };
 
 function desenhar(r, vistos, porAcabar) {
   $('#aviso-demo').hidden = estado.modo !== 'demo';
+  // Só com o Nuvio não há revistos a contar (não guarda o tempo a dar).
+  $('#opcao-revisoes').hidden = estado.modo === 'nuvio';
+  $('#contar-revisoes').checked = contarRevisoes;
 
   // O número grande
-  $('#ola').textContent = estado.sessao?.nome ? t.ola(estado.sessao.nome) : t.ja_viste;
+  const nome = (leStremio() && contas.stremio?.nome) || (leNuvio() && contas.nuvio?.nome) || '';
+  $('#ola').textContent = nome ? t.ola(nome) : t.ja_viste;
   $('#total').innerHTML = `${t.numero(r.total)}<small>${esc(t.filme_palavra(r.total))}</small>`;
   const horasCinema = Math.round(r.minutosVistos / 60);
   const inicio = r.desde ? partes(r.desde, FUSO) : null;
@@ -709,16 +805,22 @@ function desenhar(r, vistos, porAcabar) {
     : t.sem_filmes;
 
   // Os quadradinhos. O Nuvio não guarda o tempo a dar nem quantas vezes se
-  // viu cada filme: esses dois ficam de fora.
+  // viu cada filme: só com ele, esses dois ficam de fora (juntos, são os do
+  // Stremio). Juntos, o da nota (que já está na frase) dá lugar a quantos
+  // filmes estão nas duas contas.
   const comReproducao = estado.modo !== 'nuvio';
+  const juntos = estado.modo === 'juntos';
+  const nas = (conta) => vistos.filter((f) => f.em?.length === 1 && f.em[0] === conta).length;
   const anoPassado = r.porAno.get(r.anoAtual - 1) || 0;
   const decadaFavorita = r.decadas.length ? [...r.decadas].sort((a, b) => b[1] - a[1])[0] : null;
   const tiles = [
     [t.t_horas, t.numero(horasCinema), horasCinema >= 24 ? t.t_dias_seguidos(t.numero(horasCinema / 24)) : t.t_duracao],
     comReproducao && [t.t_tempo, `${t.numero(horasDe(r.tempoReal))} h`, t.t_tempo_nota],
     [t.t_ano(r.anoAtual), t.numero(r.esteAno), t.t_ano_nota(t.filmes(anoPassado), r.anoAtual - 1)],
-    comReproducao && [t.t_revistos, t.numero(r.revistos), t.t_revistos_nota],
-    r.notaMedia && [t.t_nota, t.decimal(r.notaMedia), t.t_nota_nota],
+    comReproducao && contarRevisoes && [t.t_revistos, t.numero(r.revistos), t.t_revistos_nota],
+    juntos && [t.t_nos_dois, t.numero(vistos.filter((f) => f.em?.length > 1).length),
+      t.t_nos_dois_nota(t.numero(nas('stremio')), t.numero(nas('nuvio')))],
+    !juntos && r.notaMedia && [t.t_nota, t.decimal(r.notaMedia), t.t_nota_nota],
     r.generos[0] && [t.t_genero, t.genero(r.generos[0][0]), t.filmes(r.generos[0][1]), true],
     decadaFavorita && [t.t_decada, t.decada(decadaFavorita[0]), t.filmes(decadaFavorita[1]), true],
     r.realizadores[0] && [t.t_realizador, r.realizadores[0][0], t.filmes(r.realizadores[0][1]), true],
@@ -933,11 +1035,11 @@ function descarregar() {
 async function linkDaExtensao() {
   if (estado.modo === 'demo') return t.lingua === 'pt' ? 'demo' : `demo-${t.lingua}`;
   if (estado.modo === 'nuvio') throw new Error('a extensão é só para contas do Stremio');
-  const pedido = estado.modo === 'conta' ? { authKey: estado.sessao.authKey } : { cfg: estado.cfg };
+  const pedido = leStremio() ? { authKey: contas.stremio.authKey } : { cfg: estado.cfg };
   const r = await fetch('/api/ligar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...pedido, fuso: FUSO, lingua: t.lingua }),
+    body: JSON.stringify({ ...pedido, fuso: FUSO, lingua: t.lingua, revisoes: contarRevisoes }),
   });
   if (!r.ok) throw new Error(String(r.status));
   return (await r.json()).cfg;
@@ -974,10 +1076,15 @@ $('#instalar-copiar').addEventListener('click', async () => {
 
 // ——— Botões da entrada ———
 
+// Sai das duas contas (a sessão do Nuvio termina também do lado dele).
 function sair() {
-  if (estado.modo === 'nuvio' && estado.sessao?.renovar) terminarNuvio(estado.sessao);
-  guardado.apagar(CHAVE_SESSAO);
-  estado = { modo: null, sessao: null, cfg: null };
+  if (contas.nuvio?.renovar) terminarNuvio(contas.nuvio);
+  contas.stremio = null;
+  contas.nuvio = null;
+  leituras = {};
+  guardarContas();
+  guardado.apagar(CHAVE_VISTA);
+  estado = { modo: null, cfg: null };
   if (location.pathname !== '/' || location.search) history.replaceState(null, '', '/');
   erroEntrada(null);
   mostrar('entrada');
@@ -988,32 +1095,65 @@ $('#entrar-nuvio').addEventListener('click', entrarNoNuvio);
 $('#cancelar-link').addEventListener('click', () => { cancelarLink?.(); mostrar('entrada'); });
 $('#form-login').addEventListener('submit', entrarComPalavraPasse);
 $('#trocar-perfil').addEventListener('click', () => escolherPerfil(false));
-// Cancelar a escolha: volta ao perfil que estava aberto, ou sai se ainda não havia nenhum.
-$('#cancelar-perfil').addEventListener('click', () => (estado.sessao?.perfil != null ? carregarNuvio() : sair()));
+// Cancelar a escolha: volta ao perfil que estava aberto; se ainda não havia
+// nenhum, desiste do Nuvio (e volta à conta do Stremio, se houver).
+$('#cancelar-perfil').addEventListener('click', () => {
+  if (contas.nuvio && contas.nuvio.perfil == null) {
+    terminarNuvio(contas.nuvio);
+    contas.nuvio = null;
+    guardarContas();
+  }
+  carregarContas(true);
+});
 $('#ver-exemplo').addEventListener('click', () => {
-  estado = { modo: 'demo', sessao: null, cfg: 'demo' };
+  estado = { modo: 'demo', cfg: 'demo' };
   carregarDoServidor('demo');
 });
 $('#sair').addEventListener('click', sair);
-$('#demo-entrar').addEventListener('click', sair);
+// "Ver os meus filmes" no exemplo: as contas deste navegador, ou a entrada.
+$('#demo-entrar').addEventListener('click', () => {
+  if (location.pathname !== '/' || location.search) history.replaceState(null, '', '/');
+  erroEntrada(null);
+  carregarContas();
+});
+// Juntar a outra conta: a entrada, só com ela.
+$('#juntar').addEventListener('click', () => {
+  erroEntrada(null);
+  mostrar('entrada');
+});
+$('#voltar-painel').addEventListener('click', () => {
+  cancelarLink?.();
+  erroEntrada(null);
+  carregarContas(true);
+});
+for (const b of document.querySelectorAll('[data-vista]')) {
+  b.addEventListener('click', () => {
+    if (b.getAttribute('aria-pressed') === 'true') return;
+    guardado.escrever(CHAVE_VISTA, b.dataset.vista);
+    carregarContas(true);
+  });
+}
 
 // ——— Arranque ———
 
+// Até à versão 1.3.0 havia uma só sessão, a do Stremio ou a do Nuvio, na mesma chave.
+const antiga = guardado.ler(CHAVE_SESSAO);
+if (antiga?.conta === 'nuvio') {
+  guardado.escrever(CHAVE_NUVIO, antiga);
+  guardado.apagar(CHAVE_SESSAO);
+}
+const sessaoStremio = guardado.ler(CHAVE_SESSAO);
+const sessaoNuvio = guardado.ler(CHAVE_NUVIO);
+contas.stremio = sessaoStremio?.authKey ? sessaoStremio : null;
+contas.nuvio = sessaoNuvio?.renovar ? sessaoNuvio : null;
+
 aplicarTextos();
-const sessao = guardado.ler(CHAVE_SESSAO);
 if (pedeExemplo) {
-  estado = { modo: 'demo', sessao: null, cfg: 'demo' };
+  estado = { modo: 'demo', cfg: 'demo' };
   carregarDoServidor('demo');
 } else if (cfgDoStremio) {
-  estado = { modo: 'stremio', sessao: null, cfg: cfgDoStremio };
+  estado = { modo: 'stremio', cfg: cfgDoStremio };
   carregarDoServidor(cfgDoStremio);
-} else if (sessao?.conta === 'nuvio' && sessao.renovar) {
-  estado = { modo: 'nuvio', sessao, cfg: null };
-  if (sessao.perfil == null) escolherPerfil();
-  else carregarNuvio();
-} else if (sessao?.authKey) {
-  estado = { modo: 'conta', sessao, cfg: null };
-  carregarConta();
 } else {
-  mostrar('entrada');
+  carregarContas();
 }

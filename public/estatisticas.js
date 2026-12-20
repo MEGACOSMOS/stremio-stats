@@ -19,11 +19,27 @@ const instante = (v) => {
 //   flaggedWatched só volta a 0 quando muda o vídeo, o que num filme não
 //   acontece. Rever não conta. Por isso as revisões estimam-se pelo tempo total
 //   a dar (overallTimeWatched) a dividir pela duração: ~0,9 = 1 vez, ~1,8 = 2.
-export function vezesVisto(s) {
+// - A duração (duration) é a que o leitor registou para o stream que deu. Um
+//   stream com a duração errada, mais curta do que o filme, multiplicava as
+//   revisões: com a duração do filme no Cinemeta (minutos), conta a maior.
+// - revisoes: false conta cada filme visto uma vez, para quem não quer a estimativa.
+export function vezesVisto(s, { minutos = 0, revisoes = true } = {}) {
   const marcado = s.timesWatched || 0;
   if (marcado <= 0) return 0;
-  const pelaReproducao = s.duration > 0 ? Math.floor((s.overallTimeWatched || 0) / s.duration + 0.25) : 0;
+  if (!revisoes) return 1;
+  const duracao = Math.max(s.duration || 0, (minutos || 0) * 60000);
+  const pelaReproducao = duracao > 0 ? Math.floor((s.overallTimeWatched || 0) / duracao + 0.25) : 0;
   return Math.max(marcado, pelaReproducao);
+}
+
+// Volta a contar as vezes de cada filme visto com a duração do Cinemeta
+// (metas[id].m, em minutos) e a opção de contar revisões. Muda os filmes.
+export function acertarVezes(vistos, metas = {}, { revisoes = true } = {}) {
+  for (const f of vistos) {
+    const estado = { timesWatched: f.marcado ?? f.vezes, duration: f.duracao, overallTimeWatched: f.tempoReal };
+    f.vezes = vezesVisto(estado, { minutos: metas[f.id]?.m, revisoes });
+  }
+  return vistos;
 }
 
 // Da biblioteca do Stremio (tal como vem da API) aos filmes vistos e aos que
@@ -40,6 +56,7 @@ export function lerBiblioteca(itens) {
       nome: i.name || i._id,
       poster: i.poster || (i._id.startsWith('tt') ? posterDe(i._id) : null),
       vezes: vezesVisto(s),
+      marcado: s.timesWatched || 0,
       quando: instante(s.lastWatched),
       adicionado: instante(i._ctime),
       duracao: s.duration || 0,
@@ -58,6 +75,54 @@ export function lerBiblioteca(itens) {
 export const maisRecente = (a, b) => (b.quando || 0) - (a.quando || 0)
   || (b.dataStremio || 0) - (a.dataStremio || 0);
 export const maisAntigo = (a, b) => (!a.quando) - (!b.quando) || (a.quando || 0) - (b.quando || 0);
+
+// Juntar o que se viu em várias contas (o Stremio e o Nuvio). Cada conta é lida
+// à parte por lerBiblioteca, para os lotes de filmes marcados de uma vez serem
+// os de cada uma (importar o histórico de uma para a outra faz um lote). Depois,
+// um filme que está em mais de uma conta conta uma vez:
+// - visto: o maior número de vezes (não se somam, porque um histórico importado
+//   repetiria as mesmas vezes), a data mais recente em que foi mesmo visto, o
+//   tempo a dar das duas (o Nuvio não o guarda);
+// - a meio: só se não foi visto em nenhuma, com o progresso mais recente.
+// Cada filme fica com f.em: as contas onde está, pela ordem em que vêm.
+const maisTarde = (x, y) => (x && y ? Math.max(x, y) : x || y || null);
+const maisCedo = (x, y) => (x && y ? Math.min(x, y) : x || y || null);
+const nomeDe = (a, b) => [a.nome, b.nome].find((n) => n && n !== a.id) || a.nome;
+
+export function juntarContas(contas) {
+  const vistos = new Map();
+  const porAcabar = new Map();
+  for (const [conta, { vistos: v = [] }] of Object.entries(contas)) {
+    for (const f of v) {
+      const a = vistos.get(f.id);
+      vistos.set(f.id, !a ? { ...f, em: [conta] } : {
+        ...a,
+        nome: nomeDe(a, f),
+        poster: a.poster || f.poster,
+        vezes: Math.max(a.vezes, f.vezes),
+        marcado: Math.max(a.marcado || 0, f.marcado || 0),
+        quando: maisTarde(a.quando, f.quando),
+        dataStremio: maisTarde(a.dataStremio, f.dataStremio),
+        adicionado: maisCedo(a.adicionado, f.adicionado),
+        duracao: Math.max(a.duracao, f.duracao),
+        tempoReal: a.tempoReal + f.tempoReal,
+        em: [...a.em, conta],
+      });
+    }
+  }
+  for (const [conta, { porAcabar: p = [] }] of Object.entries(contas)) {
+    for (const f of p) {
+      if (vistos.has(f.id)) continue;
+      const a = porAcabar.get(f.id);
+      const recente = !a || (f.quando || 0) > (a.quando || 0) ? f : a;
+      porAcabar.set(f.id, a
+        ? { ...recente, nome: nomeDe(recente, recente === f ? a : f), poster: a.poster || f.poster, em: [...a.em, conta] }
+        : { ...f, em: [conta] });
+    }
+  }
+  for (const f of vistos.values()) if (f.quando) delete f.dataStremio;
+  return { vistos: [...vistos.values()].sort(maisRecente), porAcabar: [...porAcabar.values()].sort(maisRecente) };
+}
 
 // Quando se marcam vários filmes como vistos de uma vez (ou o Stremio importa
 // ou sincroniza a biblioteca), todos ficam com a data desse momento, e essa

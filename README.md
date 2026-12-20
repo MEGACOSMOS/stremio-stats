@@ -9,7 +9,7 @@
 Stremio keeps a history of everything you watch, but never shows you anything about it. Pirate Stats reads that
 history (with your permission), adds the details of each movie, and shows you how many movies you've watched,
 how many hours you've spent on them, which genres, decades, directors and actors you like most, and on which days
-and at what times you watch. It works with a [Nuvio](https://nuvio.tv) account too.
+and at what times you watch. It works with a [Nuvio](https://nuvio.tv) account too — or with both at once.
 
 ## What it shows
 
@@ -55,6 +55,11 @@ language (and has a language picker at the top); the add-on uses the language ch
    several profiles, you choose one (profiles with a PIN ask for it); **Switch profile** at the top changes it.
 3. See your statistics. To get them inside Stremio as well, click **Install in Stremio** (Stremio accounts only, for now).
 
+**Use both Stremio and Nuvio?** Once you're in with one, click **Add my Nuvio account** (or **Add my Stremio account**)
+above the numbers. With both, the dashboard shows them together — a movie in both counts once — and a switch
+(**Stremio + Nuvio** / **Stremio** / **Nuvio**) shows one at a time. The **Watched on both** tile says how many
+movies are in both and how many only in one.
+
 Want to see what it looks like first? There's an **[example with a made-up history](https://stremiostats.stream/?exemplo&lang=en)**.
 
 ## Privacy
@@ -76,11 +81,17 @@ Want to see what it looks like first? There's an **[example with a made-up histo
 - Genres, directors, actors, countries, ratings and runtimes come from **Cinemeta**, Stremio's official catalogue,
   which sometimes has mistakes (release years, for example).
 - **Rewatches are estimated.** Stremio only counts a movie as watched once — rewatching it never raises its counter — so Pirate Stats works out how many times you watched each movie from its total playback time divided by its length.
+  The length is the one Stremio's player recorded for the stream you played; when Cinemeta has a longer runtime for
+  the movie, that one is used (a stream that reported a wrong, shorter length would otherwise multiply the rewatches).
+  If the numbers still look off — say, a movie left playing for hours — untick **Count rewatches by playback time**
+  under the headline numbers: every movie then counts once. The add-on follows that choice once you install it again.
 - A movie counts as watched exactly when Stremio says so: once 70 % of it has played, or when you mark it as watched. Unmarking it removes it.
 - Only movies are counted; series are left out.
 - **With Nuvio**, a movie counts as watched when Nuvio says so (once 90 % of it has played, or when you mark it).
   Nuvio doesn't keep the playback time or how many times you watched a movie, so the "time playing" and
   "rewatched" numbers are left out, and each movie counts once. Each Nuvio profile has its own history.
+- **Stremio and Nuvio together:** a movie in both counts once, with the most recent date. Its rewatches are the
+  higher of the two, not the sum (a history imported from one app into the other would otherwise count twice).
 - **The add-on reads Stremio accounts only.** Nuvio's session keys expire and are replaced on every refresh, so an
   install link can't carry one the way it carries Stremio's; an add-on for Nuvio would need the server to store them.
 
