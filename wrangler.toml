@@ -1,10 +1,14 @@
-name = "stremio-estatisticas"
+name = "pirate-stats"
 main = "src/worker.js"
 compatibility_date = "2026-03-10"
 
-# O domínio próprio. O endereço workers.dev continua ativo para as instalações antigas.
+# Os domínios próprios: piratestats.stream (o do nome novo) e stremiostats.stream,
+# que fica para as instalações feitas com ele. As instalações mais antigas usam o
+# endereço workers.dev do nome antigo (stremio-estatisticas), que a ponte em
+# ponte/ passa para este worker.
 workers_dev = true
 routes = [
+  { pattern = "piratestats.stream", custom_domain = true },
   { pattern = "stremiostats.stream", custom_domain = true }
 ]
 

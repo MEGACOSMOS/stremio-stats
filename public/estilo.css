@@ -195,6 +195,7 @@ form.login .servico { justify-self: center; }
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between;
   background: var(--destaque-suave); border-radius: 16px; padding: 12px 18px; margin: 8px 0 20px;
 }
+.contas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 4px; }
 .heroi { padding: 24px 0 28px; }
 .heroi .rotulo { color: var(--tinta-2); font-weight: 600; }
 .heroi .numero { font-size: clamp(4rem, 14vw, 7.5rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; margin: 6px 0 10px; }
@@ -203,6 +204,10 @@ form.login .servico { justify-self: center; }
 
 .mosaico { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
 @media (max-width: 760px) { .mosaico { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.opcao { margin: -12px 0 28px; }
+.opcao label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.opcao input { width: 18px; height: 18px; accent-color: var(--destaque); }
+.opcao p { margin: 4px 0 0 26px; }
 .mosaico .tile {
   background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px; padding: 16px 18px;
   box-shadow: var(--sombra); min-width: 0;

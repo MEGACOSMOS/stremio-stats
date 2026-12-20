@@ -34,6 +34,8 @@
           <button class="botao grande" id="entrar-link" data-t="entrar_link" data-app="stremio">Entrar com a minha conta do Stremio</button>
           <button class="botao grande" id="entrar-nuvio" data-t="entrar_link" data-app="nuvio">Entrar com a minha conta do Nuvio</button>
           <button class="botao fantasma grande" id="ver-exemplo" data-t="ver_exemplo">Ver um exemplo</button>
+          <!-- Já com uma conta (a juntar a outra): voltar ao painel. -->
+          <button class="botao fantasma grande" id="voltar-painel" hidden data-t="cancelar">Cancelar</button>
         </div>
         <p class="erro" id="erro-entrada" hidden></p>
 
@@ -98,6 +100,16 @@
 
     <!-- Painel -->
     <section id="vista-painel" hidden>
+      <!-- Com as duas contas, o que mostrar; com uma, juntar a outra (data-app: a conta a juntar). -->
+      <div class="contas" id="contas" hidden>
+        <div class="segmentos" id="vista-contas" role="group" data-t-aria="conta_rotulo" aria-label="Conta">
+          <button type="button" data-vista="juntos" aria-pressed="true">Stremio + Nuvio</button>
+          <button type="button" data-vista="stremio" aria-pressed="false">Stremio</button>
+          <button type="button" data-vista="nuvio" aria-pressed="false">Nuvio</button>
+        </div>
+        <button class="botao fantasma" id="juntar" data-t="juntar_conta" data-app="nuvio">Juntar a conta do Nuvio</button>
+      </div>
+
       <div class="aviso-demo" id="aviso-demo" hidden>
         <span data-t="aviso_demo_html">Isto é um <strong>exemplo com um histórico inventado</strong>. Os filmes são reais; as datas não.</span>
         <button class="botao" id="demo-entrar" data-t="demo_entrar">Ver os meus filmes</button>
@@ -110,6 +122,12 @@
       </div>
 
       <div class="mosaico" id="mosaico"></div>
+
+      <!-- Os revistos são uma estimativa (o Stremio só regista cada filme uma vez): dá para os desligar. -->
+      <div class="opcao" id="opcao-revisoes">
+        <label><input type="checkbox" id="contar-revisoes" checked> <span data-t="opcao_revisoes">Contar os filmes revistos pelo tempo a dar</span></label>
+        <p class="pequeno mudo" data-t="opcao_revisoes_nota">O Stremio só regista cada filme uma vez, por isso os revistos são uma estimativa. Na extensão, a mudança conta quando a voltares a instalar.</p>
+      </div>
 
       <div class="grelha">
         <article class="cartao">

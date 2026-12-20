@@ -3,7 +3,7 @@
 // As regras do simulador são as do stremio-core (src/models/player.rs e
 // src/types/library/library_item.rs), ramo development, outubro de 2026.
 // Correr com: bun scripts/testar-registos.mjs
-import { lerBiblioteca } from '../public/estatisticas.js';
+import { lerBiblioteca, acertarVezes } from '../public/estatisticas.js';
 
 const MIN = 60000;
 const DUR = 120 * MIN; // filme de 2 h
@@ -169,6 +169,24 @@ verifica('começado fora da biblioteca, abandonado',
 const serie = new Filme('s').ver('2026-03-10T20:00:00Z', 0.97);
 serie.item.type = 'series';
 verifica('séries ficam de fora', lerBiblioteca([serie.item]).vistos.length, 0);
+
+// 17. Visto uma vez, mas o stream deu ao leitor uma duração errada (40 min num
+// filme de 2 h): pelo tempo a dar parecia visto 3 vezes. Com a duração do
+// Cinemeta (120 min), volta a 1.
+const streamCurto = new Filme('a').ver('2026-03-10T20:00:00Z', 0.97);
+streamCurto.item.state.duration = DUR / 3;
+const lidoCurto = lerBiblioteca([streamCurto.item]).vistos;
+verifica('duração errada do stream engana', lidoCurto[0].vezes, 3);
+verifica('a duração do Cinemeta corrige', acertarVezes(lidoCurto, { a: { m: 120 } })[0].vezes, 1);
+
+// 18. Revisto a sério: a duração do Cinemeta não tira revisões.
+const revistoTres = lerBiblioteca([new Filme('a').ver('2024-01-01T20:00:00Z', 0.97).ver('2025-01-01T20:00:00Z', 0.97, { de: 0 })
+  .ver('2026-01-01T20:00:00Z', 0.97, { de: 0 }).item]).vistos;
+verifica('revisto com o Cinemeta', acertarVezes(revistoTres, { a: { m: 120 } })[0].vezes, 3);
+
+// 19. Sem contar revistos: cada filme visto conta uma vez (e volta, ao ligar outra vez).
+verifica('sem contar revistos', acertarVezes(revistoTres, {}, { revisoes: false })[0].vezes, 1);
+verifica('a contar outra vez', acertarVezes(revistoTres, {})[0].vezes, 3);
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo');
 process.exit(falhas ? 1 : 0);

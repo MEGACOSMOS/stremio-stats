@@ -1,0 +1,12 @@
+# Ponte para as instalações antigas. O worker principal chamava-se "stremio-estatisticas"
+# e quem instalou a extensão antes do domínio próprio ficou com links para
+# stremio-estatisticas.malhaviva.workers.dev. Este worker fica com esse nome e passa cada
+# pedido ao worker principal (pirate-stats), que tem o SEGREDO para abrir esses links.
+name = "stremio-estatisticas"
+main = "worker.js"
+compatibility_date = "2026-03-10"
+workers_dev = true
+
+[[services]]
+binding = "PRINCIPAL"
+service = "pirate-stats"
